@@ -1,0 +1,68 @@
+services:
+  # Next.js Application
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: first-next-app
+    container_name: first-next-app-web
+    # ports:
+    #   - "3000:3000"
+    env_file:
+      - .env.production
+    networks:
+      - first-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    #   - redis
+    restart: unless-stopped
+    # healthcheck:
+    #   test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+    #   interval: 30s
+    #   timeout: 10s
+    #   retries: 3
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:17-alpine
+    container_name: first-next-app-postgres
+    ports:
+      - "5432:5432"
+    env_file:
+      - .env.production
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - first-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 2s
+      retries: 20
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: first-next-app-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # - ./nginx.conf:/etc/nginx/nginx.conf
+      # - ./ssl:/etc/nginx/ssl
+    networks:
+      - first-network
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  first-network:
+    driver: bridge
